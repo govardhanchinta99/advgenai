@@ -1,228 +1,188 @@
-import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import axios from "axios";
-import api from "../utils/api";
+import React, { useState, useContext, useEffect } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { User, Mail, Lock, Phone, Shield, Eye, EyeOff, ArrowRight, AlertCircle } from 'lucide-react';
+import api from '../utils/api';
+import { ShopContext } from '../context/shopContextDef';
+import AuthShell from '../components/AuthShell';
 
 const Registerpage = () => {
-  const navigate = useNavigate();
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-    phone_number: "",
-    role: "user",
-  });
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+    const navigate = useNavigate();
+    const { isLoggedIn, isAdmin } = useContext(ShopContext);
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+    const [formData, setFormData] = useState({
+        name: '',
+        email: '',
+        password: '',
+        phone_number: '',
+        role: 'user',
+    });
+    const [showPassword, setShowPassword] = useState(false);
+    const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError("");
-    try {
-      await api.post("/users/register", formData);
-      navigate("/login", { state: { message: "Registration successful. Please check your email to verify your account." } });
-    } catch (err) {
-      setError(err.response?.data?.message || "Registration failed.");
-    } finally {
-      setLoading(false);
-    }
-  };
+    useEffect(() => {
+        if (isLoggedIn) {
+            navigate(isAdmin ? '/admin' : '/home', { replace: true });
+        }
+    }, [isLoggedIn, isAdmin, navigate]);
 
-  return (
-    <div style={styles.page}>
-      <div style={styles.card}>
-        <h1 style={styles.brand}>ShopMATE</h1>
-        <h2 style={styles.title}>Create an account</h2>
-        <p style={styles.subtitle}>Sign up to start shopping</p>
+    const handleChange = (e) => {
+        setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    };
 
-        {error && <div style={styles.error}>{error}</div>}
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (formData.password.length < 6) {
+            setError('Password must be at least 6 characters.');
+            return;
+        }
+        setLoading(true);
+        setError('');
+        try {
+            await api.post('/users/register', formData);
+            navigate('/login', {
+                state: { message: 'Registration successful! Please check your email to verify your account.' },
+            });
+        } catch (err) {
+            setError(err.response?.data?.message || 'Registration failed.');
+        } finally {
+            setLoading(false);
+        }
+    };
 
-        <form onSubmit={handleSubmit} style={styles.form}>
-          <div style={styles.field}>
-            <label style={styles.label}>Full Name</label>
-            <input
-              type="text"
-              name="name"
-              value={formData.name}
-              onChange={handleChange}
-              required
-              placeholder="John Doe"
-              style={styles.input}
-            />
-          </div>
+    return (
+        <AuthShell title="Create your account" subtitle="Join ShopMATE to start shopping smarter.">
+            {error && (
+                <div className="mb-4 flex items-start gap-2.5 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-3 text-sm text-rose-700">
+                    <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                    <span>{error}</span>
+                </div>
+            )}
 
-          <div style={styles.field}>
-            <label style={styles.label}>Email Address</label>
-            <input
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-              placeholder="you@example.com"
-              style={styles.input}
-            />
-          </div>
+            <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                    <label htmlFor="reg-name" className="block text-sm font-medium text-slate-700 mb-1.5">
+                        Full Name
+                    </label>
+                    <div className="relative">
+                        <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <input
+                            id="reg-name"
+                            type="text"
+                            name="name"
+                            value={formData.name}
+                            onChange={handleChange}
+                            required
+                            placeholder="John Doe"
+                            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50/70 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                        />
+                    </div>
+                </div>
 
-          <div style={styles.field}>
-            <label style={styles.label}>Password</label>
-            <input
-              type="password"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              placeholder="••••••••"
-              style={styles.input}
-            />
-          </div>
+                <div>
+                    <label htmlFor="reg-email" className="block text-sm font-medium text-slate-700 mb-1.5">
+                        Email Address
+                    </label>
+                    <div className="relative">
+                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <input
+                            id="reg-email"
+                            type="email"
+                            name="email"
+                            value={formData.email}
+                            onChange={handleChange}
+                            required
+                            placeholder="you@example.com"
+                            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50/70 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                        />
+                    </div>
+                </div>
 
-          <div style={styles.field}>
-            <label style={styles.label}>Phone Number</label>
-            <input
-              type="tel"
-              name="phone_number"
-              value={formData.phone_number}
-              onChange={handleChange}
-              placeholder="+91 9000000000"
-              style={styles.input}
-            />
-          </div>
+                <div>
+                    <label htmlFor="reg-password" className="block text-sm font-medium text-slate-700 mb-1.5">
+                        Password <span className="text-xs text-slate-400 font-normal">(min. 6 characters)</span>
+                    </label>
+                    <div className="relative">
+                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <input
+                            id="reg-password"
+                            type={showPassword ? 'text' : 'password'}
+                            name="password"
+                            value={formData.password}
+                            onChange={handleChange}
+                            required
+                            minLength={6}
+                            placeholder="Create a strong password"
+                            className="w-full pl-10 pr-10 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50/70 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        >
+                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                    </div>
+                </div>
 
-          <div style={styles.field}>
-            <label style={styles.label}>Role</label>
-            <select
-              name="role"
-              value={formData.role}
-              onChange={handleChange}
-              style={styles.select}
-            >
-              <option value="user">User</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label htmlFor="reg-phone" className="block text-sm font-medium text-slate-700 mb-1.5">
+                            Phone <span className="text-xs text-slate-400 font-normal">(optional)</span>
+                        </label>
+                        <div className="relative">
+                            <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                            <input
+                                id="reg-phone"
+                                type="tel"
+                                name="phone_number"
+                                value={formData.phone_number}
+                                onChange={handleChange}
+                                placeholder="+1 555 010 9999"
+                                className="w-full pl-10 pr-3 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50/70 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                            />
+                        </div>
+                    </div>
 
-          <button type="submit" disabled={loading} style={styles.button}>
-            {loading ? "Creating account..." : "Create Account"}
-          </button>
-        </form>
+                    <div>
+                        <label htmlFor="reg-role" className="block text-sm font-medium text-slate-700 mb-1.5">
+                            Account Role
+                        </label>
+                        <div className="relative">
+                            <Shield className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                            <select
+                                id="reg-role"
+                                name="role"
+                                value={formData.role}
+                                onChange={handleChange}
+                                className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50/70 text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer"
+                            >
+                                <option value="user">Shopper (User)</option>
+                                <option value="admin">Store Admin</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
 
-        <p style={styles.footer}>
-          Already have an account?{" "}
-          <Link to="/login" style={styles.link}>Sign in</Link>
-        </p>
-      </div>
-    </div>
-  );
-};
+                <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full mt-2 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-sm font-semibold shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                    {loading ? 'Creating account...' : 'Create Account'}
+                    {!loading && <ArrowRight className="h-4 w-4" />}
+                </button>
+            </form>
 
-const styles = {
-  page: {
-    minHeight: "100vh",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#f3f4f6",
-    padding: "20px",
-  },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: "12px",
-    boxShadow: "0 4px 24px rgba(0,0,0,0.10)",
-    padding: "40px 36px",
-    width: "100%",
-    maxWidth: "420px",
-    textAlign: "center",
-  },
-  brand: {
-    fontSize: "26px",
-    fontWeight: "800",
-    color: "#111827",
-    marginBottom: "8px",
-    letterSpacing: "-0.5px",
-  },
-  title: {
-    fontSize: "20px",
-    fontWeight: "700",
-    color: "#111827",
-    marginBottom: "4px",
-  },
-  subtitle: {
-    fontSize: "14px",
-    color: "#6b7280",
-    marginBottom: "24px",
-  },
-  error: {
-    backgroundColor: "#fef2f2",
-    border: "1px solid #fca5a5",
-    color: "#dc2626",
-    borderRadius: "8px",
-    padding: "10px 14px",
-    fontSize: "14px",
-    marginBottom: "16px",
-    textAlign: "left",
-  },
-  form: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "14px",
-  },
-  field: {
-    display: "flex",
-    flexDirection: "column",
-    textAlign: "left",
-    gap: "6px",
-  },
-  label: {
-    fontSize: "14px",
-    fontWeight: "600",
-    color: "#374151",
-  },
-  input: {
-    padding: "10px 14px",
-    border: "1px solid #d1d5db",
-    borderRadius: "8px",
-    fontSize: "15px",
-    color: "#111827",
-    outline: "none",
-    backgroundColor: "#f9fafb",
-  },
-  select: {
-    padding: "10px 14px",
-    border: "1px solid #d1d5db",
-    borderRadius: "8px",
-    fontSize: "15px",
-    color: "#111827",
-    outline: "none",
-    backgroundColor: "#f9fafb",
-    cursor: "pointer",
-  },
-  button: {
-    marginTop: "8px",
-    padding: "12px",
-    backgroundColor: "#111827",
-    color: "#ffffff",
-    border: "none",
-    borderRadius: "8px",
-    fontSize: "15px",
-    fontWeight: "600",
-    cursor: "pointer",
-  },
-  footer: {
-    marginTop: "20px",
-    fontSize: "14px",
-    color: "#6b7280",
-  },
-  link: {
-    color: "#111827",
-    fontWeight: "600",
-    textDecoration: "none",
-  },
+            <p className="mt-6 text-center text-sm text-slate-500">
+                Already have an account?{' '}
+                <Link to="/login" className="font-semibold text-indigo-600 hover:text-indigo-700">
+                    Sign in
+                </Link>
+            </p>
+        </AuthShell>
+    );
 };
 
 export default Registerpage;

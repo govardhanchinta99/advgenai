@@ -13,8 +13,16 @@ const transporter = nodemailer.createTransport({
     }
 });
 
+const getBackendUrl = () => {
+    const fallback =
+        process.env.NODE_ENV === 'production'
+            ? 'https://advgenai.onrender.com'
+            : 'http://localhost:3001';
+    return (process.env.BACKEND_URL || fallback).replace(/\/+$/, '');
+};
+
 const sendVerificationEmail = async (email, name, token) => {
-    const verifyLink = `${process.env.BACKEND_URL || 'http://localhost:3001'}/api/users/verify-email/${token}`;
+    const verifyLink = `${getBackendUrl()}/api/users/verify-email/${token}`;
 
     await transporter.sendMail({
         from: `"ShopMate" <${process.env.MAIL_USERNAME}>`,

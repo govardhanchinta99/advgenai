@@ -200,7 +200,11 @@ const resetPassword = async (req, res) => {
         const { email, otp, newPassword, confirmPassword } = req.body;
 
         if (!email || !otp || !newPassword || !confirmPassword) {
-            return res.status(400).json({message: "All fiels are required."});
+            return res.status(400).json({message: "All fields are required."});
+        }
+
+        if (newPassword.length < 6) {
+            return res.status(400).json({ message: "Password must be at least 6 characters" });
         }
 
         if (newPassword !== confirmPassword) {

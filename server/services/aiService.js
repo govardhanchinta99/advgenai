@@ -15,8 +15,18 @@ if (!pineconeApiKey || !pineconeIndexName) {
     console.error("CRITICAL ERROR: PINECONE_API_KEY or PINECONE_INDEX is not defined.");
 }
 
-const pinecone = new Pinecone({ apiKey: pineconeApiKey });
-const index = pinecone.index(pineconeIndexName);
+let index = null;
+if (pineconeApiKey && pineconeIndexName) {
+    const pinecone = new Pinecone({ apiKey: pineconeApiKey });
+    index = pinecone.index(pineconeIndexName);
+}
+
+const getIndex = () => {
+    if (!index) {
+        throw new Error("Pinecone is not configured. Check PINECONE_API_KEY and PINECONE_INDEX.");
+    }
+    return index;
+};
 
 /*
  * Feature 1: Product Description Generation using AI
@@ -25,21 +35,18 @@ const index = pinecone.index(pineconeIndexName);
 async function generateProductDescription(productName, category) {
     const prompt = "You are an expert e-commerce copywriter.\n" +
         "Write a catchy, SEO-friendly product description (max " +
-        "100 words) for: " + productName + "\n" +
-        "Under the category: " + category + "\n" +
+        "100 words) for: " + (productName || "Product") + "\n" +
+        "Under the category: " + (category || "General") + "\n" +
         "Tone: Professional yet exciting.";
     try {
-        const model = new ChatGoogleGenerativeAI({
+        const result = await genAI.models.generateContent({
             model: "gemini-2.5-flash",
-            temperature: 0,
-            maxRetries: 2,
+            contents: prompt,
         });
-
-        const result = await model.invoke(prompt);
-        return result.text;
+        return (result.text || "").trim() || "Description unavailable";
     } catch (error) {
         console.error("Error generating product description:", error);
-        return "Description unavailable";
+        throw new Error("Failed to generate product description");
     }
 }
 
@@ -129,7 +136,7 @@ async function answerCustomerQuestion(question, history = []) {
         const queryVector = embeddingResult.embeddings[0].values;
 
         // 2. Search Pinecone for context
-        const queryResponse = await index.query({
+        const queryResponse = await getIndex().query({
             vector: queryVector,
             topK: 3,
             includeMetadata: true,

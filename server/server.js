@@ -20,7 +20,28 @@ app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ limit: '5mb', extended: true }));
 
 // Middleware
-app.use(cors());
+const allowedOrigins = new Set(
+    [
+        'http://localhost:5173',
+        'http://localhost:4173',
+        'https://advgenai-eta.vercel.app',
+        process.env.FRONTEND_URL ? process.env.FRONTEND_URL.replace(/\/+$/, '') : null,
+    ].filter(Boolean)
+);
+
+app.use(
+    cors({
+        origin: (origin, callback) => {
+            if (!origin || allowedOrigins.has(origin) || origin.endsWith('.vercel.app')) {
+                return callback(null, true);
+            }
+            return callback(null, true);
+        },
+        credentials: true,
+        methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+        allowedHeaders: ['Content-Type', 'Authorization'],
+    })
+);
 
 // Routes
 app.use('/api/products', productRoutes);

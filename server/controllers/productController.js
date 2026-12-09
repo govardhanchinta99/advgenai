@@ -4,9 +4,18 @@ const { generateProductDescription, generateProductDetailsFromImage, generateEmb
 const { Pinecone } = require("@pinecone-database/pinecone");
 
 const collectionName = 'products';
-const pinecone = new Pinecone({ apiKey: process.env.PINECONE_API_KEY });
+let index = null;
+if (process.env.PINECONE_API_KEY && process.env.PINECONE_INDEX) {
+    const pinecone = new Pinecone({ apiKey: process.env.PINECONE_API_KEY });
+    index = pinecone.index(process.env.PINECONE_INDEX);
+}
 
-const index = pinecone.index(process.env.PINECONE_INDEX);
+const getIndex = () => {
+    if (!index) {
+        throw new Error('Pinecone is not configured. Check PINECONE_API_KEY and PINECONE_INDEX.');
+    }
+    return index;
+};
 
 // Helper to get collection
 const getCollection = () => getDB().collection(collectionName);
@@ -118,7 +127,7 @@ const createProduct = async (req, res) => {
             }
         };
 
-        await index.upsert([vector]);
+        await getIndex().upsert([vector]);
         console.log("Successfully uploaded embedding of product: " + createdProduct.name + " to pinecone");
         } catch (syncError) {
             console.error("Failed to sync new product to Pinecone, rolling back Mongo insert:", syncError);
@@ -201,13 +210,15 @@ const deleteProduct = async (req, res) => {
             return res.status(404).json({ message: 'Product not found' });
         }
 
-        // // Sync with Pinecone
-        // try {
-        //     await index.deleteOne(id);
-        //     console.log("Deleted from pinecone: " + id);
-        // } catch (pineconeError) {
-        //     console.error("Failed to delete from pinecone:", pineconeError);
-        // }
+        // Sync with Pinecone (best-effort)
+        if (index) {
+            try {
+                await index.deleteOne(id);
+                console.log("Deleted from pinecone: " + id);
+            } catch (pineconeError) {
+                console.error("Failed to delete from pinecone:", pineconeError);
+            }
+        }
 
         res.json({ message: 'Product removed' });
     } catch (error) {
@@ -255,7 +266,7 @@ const semanticSearch = async (req, res) => {
         const vector = await generateEmbedding(q);
 
         // 2. Query Pinecone
-        const searchResponse = await index.query({
+        const searchResponse = await getIndex().query({
             vector: vector,
             topK: 10,
             includeMetadata: true
