@@ -28,6 +28,7 @@ const registerUser = async (req, res) => {
 
         const hashedPassword = await bcrypt.hash(password, 10);
         let userId;
+        let isNewInsert = false;
 
         if (existingUser && !existingUser.isVerified) {
             await db.collection('users').updateOne(
@@ -54,6 +55,7 @@ const registerUser = async (req, res) => {
                 createdAt: new Date()
             });
             userId = result.insertedId;
+            isNewInsert = true;
         }
 
         const jwtSecret = process.env.JWT_SECRET || process.env.ACCESS_SECRET_KEY || 'jwt_secret_key';
@@ -73,14 +75,13 @@ const registerUser = async (req, res) => {
                 emailSent: true
             });
         } catch (mailError) {
-            console.warn('Verification email failed (activating account fallback):', mailError.message);
-            await db.collection('users').updateOne(
-                { _id: userId },
-                { $set: { isVerified: true, verifiedAt: new Date() } }
-            );
-            return res.status(201).json({
-                message: 'Account created! Verification email could not be delivered from the server, so your account is active and ready to sign in.',
-                emailSent: false
+            console.error('Verification email delivery failed:', mailError);
+            if (isNewInsert) {
+                await db.collection('users').deleteOne({ _id: userId });
+            }
+            return res.status(502).json({
+                message: 'Could not send verification email. Please check the server email provider configuration and try again.',
+                error: mailError.message
             });
         }
     } catch (error) {
