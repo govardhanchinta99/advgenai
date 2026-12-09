@@ -13,7 +13,8 @@ const verifyEmail = async (req, res, next) => {
     const frontendUrl = getFrontendUrl();
     try {
         const { token } = req.params;
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const jwtSecret = process.env.JWT_SECRET || process.env.ACCESS_SECRET_KEY || 'jwt_secret_key';
+        const decoded = jwt.verify(token, jwtSecret);
 
         const db = getDB();
 

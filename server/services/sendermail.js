@@ -2,11 +2,17 @@ const nodemailer = require("nodemailer");
 const dotenv = require("dotenv");
 dotenv.config();
 
+const mailPort = Number(process.env.MAIL_PORT) || 587;
+const mailHost = process.env.MAIL_SERVER || "smtp.gmail.com";
+const mailSecure = mailPort === 465;
 
 const transporter = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 587,
-    secure: false,
+    host: mailHost,
+    port: mailPort,
+    secure: mailSecure,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
     auth: {
         user: process.env.MAIL_USERNAME,
         pass: process.env.MAIL_PASSWORD
@@ -22,6 +28,9 @@ const getBackendUrl = () => {
 };
 
 const sendVerificationEmail = async (email, name, token) => {
+    if (!process.env.MAIL_USERNAME || !process.env.MAIL_PASSWORD) {
+        throw new Error("Email credentials are not configured.");
+    }
     const verifyLink = `${getBackendUrl()}/api/users/verify-email/${token}`;
 
     await transporter.sendMail({
@@ -36,8 +45,11 @@ const sendVerificationEmail = async (email, name, token) => {
     });
 };
 
-const sendEmail = async ({ to, subject, text, html}) => {
-    await transporter.sendMail({
+const sendEmail = async ({ to, subject, text, html }) => {
+    if (!process.env.MAIL_USERNAME || !process.env.MAIL_PASSWORD) {
+        throw new Error("Email credentials are not configured.");
+    }
+    return transporter.sendMail({
         from: `"ShopMate" <${process.env.MAIL_USERNAME}>`,
         to,
         subject,
@@ -46,4 +58,4 @@ const sendEmail = async ({ to, subject, text, html}) => {
     });
 };
 
-module.exports = {sendVerificationEmail, sendEmail}
+module.exports = { sendVerificationEmail, sendEmail };

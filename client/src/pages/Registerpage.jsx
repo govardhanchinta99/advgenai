@@ -39,12 +39,24 @@ const Registerpage = () => {
         setLoading(true);
         setError('');
         try {
-            await api.post('/users/register', formData);
+            const response = await api.post('/users/register', formData);
             navigate('/login', {
-                state: { message: 'Registration successful! Please check your email to verify your account.' },
+                state: {
+                    message:
+                        response.data?.message ||
+                        'Registration successful! Please check your email to verify your account.',
+                },
             });
         } catch (err) {
-            setError(err.response?.data?.message || 'Registration failed.');
+            if (err.code === 'ECONNABORTED' || !err.response) {
+                setError('Cannot reach the server right now. Please wait a few seconds and try again.');
+            } else {
+                setError(
+                    err.response?.data?.message ||
+                        err.response?.data?.error ||
+                        'Registration failed. Please try again.'
+                );
+            }
         } finally {
             setLoading(false);
         }

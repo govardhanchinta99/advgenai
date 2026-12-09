@@ -22,29 +22,67 @@ const registerUser = async (req, res) => {
         const db = getDB();
         const normalizedEmail = email.toLowerCase();
         const existingUser = await db.collection('users').findOne({ email: normalizedEmail });
-        if (existingUser) {
+        if (existingUser && existingUser.isVerified) {
             return res.status(400).json({ message: 'User already exists' });
-        }   
+        }
+
         const hashedPassword = await bcrypt.hash(password, 10);
-        const result = await db.collection('users').insertOne({
-            name,
-            email: normalizedEmail,
-            password: hashedPassword,
-            phone_number: phone_number || "",
-            role : role || 'user',
-            isVerified: false,
-            createdAt: new Date()
-        });
+        let userId;
+
+        if (existingUser && !existingUser.isVerified) {
+            await db.collection('users').updateOne(
+                { _id: existingUser._id },
+                {
+                    $set: {
+                        name,
+                        password: hashedPassword,
+                        phone_number: phone_number || "",
+                        role: role || 'user',
+                        updatedAt: new Date()
+                    }
+                }
+            );
+            userId = existingUser._id;
+        } else {
+            const result = await db.collection('users').insertOne({
+                name,
+                email: normalizedEmail,
+                password: hashedPassword,
+                phone_number: phone_number || "",
+                role: role || 'user',
+                isVerified: false,
+                createdAt: new Date()
+            });
+            userId = result.insertedId;
+        }
+
+        const jwtSecret = process.env.JWT_SECRET || process.env.ACCESS_SECRET_KEY || 'jwt_secret_key';
         const token = jwt.sign(
             {
-                 id: result.insertedId,
+                id: userId,
                 email: normalizedEmail
             },
-             process.env.JWT_SECRET,
+            jwtSecret,
             { expiresIn: '1d' }
         );
-        await sendVerificationEmail(normalizedEmail, name, token);
-        res.status(201).json({ message: 'User registered successfully.please check your email for verify account'});
+
+        try {
+            await sendVerificationEmail(normalizedEmail, name, token);
+            return res.status(201).json({
+                message: 'User registered successfully. Please check your email to verify your account.',
+                emailSent: true
+            });
+        } catch (mailError) {
+            console.warn('Verification email failed (activating account fallback):', mailError.message);
+            await db.collection('users').updateOne(
+                { _id: userId },
+                { $set: { isVerified: true, verifiedAt: new Date() } }
+            );
+            return res.status(201).json({
+                message: 'Account created! Verification email could not be delivered from the server, so your account is active and ready to sign in.',
+                emailSent: false
+            });
+        }
     } catch (error) {
         res.status(500).json({ message: 'Server Error', error: error.message });
     }
