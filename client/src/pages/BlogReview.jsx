@@ -6,7 +6,7 @@ import { ShopContext } from '../context/shopContextDef';
 
 const renderInlineMarkdown = (text) => {
     const parts = [];
-    const regex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+    const regex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
     let lastIndex = 0;
     let match;
 
@@ -36,6 +36,23 @@ const renderInlineMarkdown = (text) => {
                     {token.slice(1, -1)}
                 </code>
             );
+        } else if (token.startsWith('[')) {
+            const linkMatch = token.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
+            if (linkMatch) {
+                parts.push(
+                    <a
+                        key={match.index}
+                        href={linkMatch[2]}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-indigo-600 hover:text-indigo-800 underline"
+                    >
+                        {linkMatch[1]}
+                    </a>
+                );
+            } else {
+                parts.push(token);
+            }
         }
         lastIndex = regex.lastIndex;
     }
@@ -44,6 +61,33 @@ const renderInlineMarkdown = (text) => {
         parts.push(text.slice(lastIndex));
     }
     return parts.length > 0 ? parts : text;
+};
+
+const MarkdownImage = ({ alt, src }) => {
+    const [failed, setFailed] = useState(false);
+    if (failed) {
+        return (
+            <div className="my-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs text-slate-500">
+                Image unavailable: {alt || src}
+            </div>
+        );
+    }
+    return (
+        <figure className="my-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+            <img
+                src={src}
+                alt={alt || 'Blog illustration'}
+                onError={() => setFailed(true)}
+                className="w-full max-h-80 object-cover"
+                loading="lazy"
+            />
+            {alt && (
+                <figcaption className="px-4 py-2 text-xs text-slate-500 border-t border-slate-200/70">
+                    {alt}
+                </figcaption>
+            )}
+        </figure>
+    );
 };
 
 const MarkdownViewer = ({ content }) => {
@@ -57,6 +101,10 @@ const MarkdownViewer = ({ content }) => {
                 if (!line) return <div key={idx} className="h-1" />;
                 if (line === '---' || line === '***') {
                     return <hr key={idx} className="border-slate-200 my-3" />;
+                }
+                const imgMatch = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
+                if (imgMatch) {
+                    return <MarkdownImage key={idx} alt={imgMatch[1]} src={imgMatch[2]} />;
                 }
                 if (line.startsWith('### ')) {
                     return (
@@ -312,7 +360,12 @@ const BlogReview = () => {
             {/* Decision Panel */}
             {blog.status !== 'published' && (
                 <div className="bg-white shadow-sm rounded-2xl border border-slate-200/80 p-6">
-                    <h2 className="font-display text-base font-bold text-slate-900 mb-1">Editorial Decision</h2>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <h2 className="font-display text-base font-bold text-slate-900">Editorial Decision</h2>
+                        <span className="text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                            Current: Revision {blog.revisionCount || 1}
+                        </span>
+                    </div>
                     <p className="text-xs text-slate-500 mb-4">
                         Approve to publish immediately, or describe what needs to change to regenerate a new draft.
                     </p>

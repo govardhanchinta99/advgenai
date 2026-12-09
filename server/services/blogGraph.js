@@ -59,15 +59,37 @@ async function outlineNode (state) {
 }
 
 async function draftNode(state) {
+    let productMediaContext = '';
+    try {
+        const products = await getDB()
+            .collection('products')
+            .find({ image: { $regex: '^https?://' } })
+            .project({ name: 1, category: 1, price: 1, image: 1 })
+            .limit(12)
+            .toArray();
+        if (products.length > 0) {
+            productMediaContext =
+                'Available ShopMATE product images you can embed in markdown using ![Alt text](url) when relevant:\n' +
+                products
+                    .map((p) => `- ${p.name} (${p.category}, $${p.price}): ${p.image}`)
+                    .join('\n') +
+                '\n\n';
+        }
+    } catch {
+        productMediaContext = '';
+    }
+
     const prompt =
     'You are an expert SEO content writer for SHOPMATE, an e-commerce store.\n' +
     `Topic: "${state.topic}"\n\n` +
     `Outline:\n${state.outline}\n\n` +
+    productMediaContext +
     (state.feedback
         ? `Revise your PREVIOUS draft to address the user's feedback.\n` +
         `Previous draft:\n${state.draft}\n\nUser feedback:\n${state.feedback}\n\n`
         : "") +
-        'Write the full blog post in markdown, naturally using the target keywords.\n' +
+        'Write the full blog post in markdown, naturally using the target keywords. ' +
+        'Only use image URLs provided above (do not invent fake URLs).\n' +
         'Return ONLY a JSON object (no markdown fences) with:\n' +
         '{\n' +
         ' "seoTitle": "The SEO-optimized title (<= 60 chars)",\n' +
@@ -83,10 +105,13 @@ async function draftNode(state) {
         }
     );
     const parsed = parseJson(result.text || '') || {};
-    const draft = parsed.content || '';
-    const seoTitle = parsed.seoTitle || state.topic;
-    const metaDescription = parsed.metaDescription || '';
-    const slug = parsed.slug || state.topic.toLowerCase().replace(/\s+/g, '-');
+    const draft = (parsed.content || '').trim();
+    if (!draft) {
+        throw new Error('Draft generation returned empty content.');
+    }
+    const seoTitle = parsed.seoTitle || state.seoTitle || state.topic;
+    const metaDescription = parsed.metaDescription || state.metaDescription || '';
+    const slug = parsed.slug || state.slug || state.topic.toLowerCase().replace(/\s+/g, '-');
 
     return {
         draft,
