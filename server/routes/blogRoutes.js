@@ -35,7 +35,7 @@ router.post("/:id/decision", async (req, res) => {
             return res.status(404).json({ error: 'Blog not found' });
         }
 
-        await resumeRun(blog.threadId, { action, feedback });
+        await resumeRun(blog.threadId || blog._id.toString(), { action, feedback }, blog);
         const updated = await blogService.getById(req.params.id);
         res.json(updated);
     } catch (error) {

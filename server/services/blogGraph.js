@@ -178,11 +178,44 @@ async function startRun(threadId, input) {
 }
     
 
-async function resumeRun(threadId, resumeValue) {
-    return graph.invoke(
-        new Command({ resume: resumeValue }),
-        { configurable: { thread_id: threadId } }
-    );
+async function resumeRun(threadId, resumeValue, blogDoc = null) {
+    const config = { configurable: { thread_id: threadId } };
+    const snapshot = await graph.getState(config);
+
+    if (snapshot && Array.isArray(snapshot.next) && snapshot.next.length > 0) {
+        return graph.invoke(
+            new Command({ resume: resumeValue }),
+            config
+        );
+    }
+
+    // Fallback when MemorySaver lost in-memory checkpoints (e.g. after server restart/sleep)
+    if (!blogDoc) {
+        throw new Error("Blog workflow state not found in memory and no blog record provided.");
+    }
+
+    const blogId = blogDoc._id.toString();
+    if (resumeValue && resumeValue.action === 'approve') {
+        return publishNode({ blogId });
+    }
+
+    const nextDraft = await draftNode({
+        topic: blogDoc.topic,
+        outline: blogDoc.outline,
+        draft: blogDoc.draft,
+        seoTitle: blogDoc.seoTitle,
+        metaDescription: blogDoc.metaDescription,
+        slug: blogDoc.slug,
+        feedback: (resumeValue && resumeValue.feedback) || '',
+        revisionCount: blogDoc.revisionCount || 1,
+        blogId,
+    });
+
+    return saveDraftNode({
+        blogId,
+        outline: blogDoc.outline,
+        ...nextDraft,
+    });
 }
 
 module.exports = {startRun, resumeRun}

@@ -4,6 +4,48 @@ import { Check, RotateCcw, ArrowLeft, Copy, AlertCircle, Code2, FileText } from 
 import api from '../utils/api';
 import { ShopContext } from '../context/shopContextDef';
 
+const renderInlineMarkdown = (text) => {
+    const parts = [];
+    const regex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+    let lastIndex = 0;
+    let match;
+
+    while ((match = regex.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+            parts.push(text.slice(lastIndex, match.index));
+        }
+        const token = match[0];
+        if (token.startsWith('**') && token.endsWith('**')) {
+            parts.push(
+                <strong key={match.index} className="font-semibold text-slate-900">
+                    {token.slice(2, -2)}
+                </strong>
+            );
+        } else if (token.startsWith('*') && token.endsWith('*')) {
+            parts.push(
+                <em key={match.index} className="italic">
+                    {token.slice(1, -1)}
+                </em>
+            );
+        } else if (token.startsWith('`') && token.endsWith('`')) {
+            parts.push(
+                <code
+                    key={match.index}
+                    className="px-1.5 py-0.5 rounded bg-slate-100 text-indigo-700 font-mono text-xs"
+                >
+                    {token.slice(1, -1)}
+                </code>
+            );
+        }
+        lastIndex = regex.lastIndex;
+    }
+
+    if (lastIndex < text.length) {
+        parts.push(text.slice(lastIndex));
+    }
+    return parts.length > 0 ? parts : text;
+};
+
 const MarkdownViewer = ({ content }) => {
     if (!content) return <p className="text-sm text-slate-400 italic">No content generated.</p>;
 
@@ -13,24 +55,27 @@ const MarkdownViewer = ({ content }) => {
             {lines.map((rawLine, idx) => {
                 const line = rawLine.trim();
                 if (!line) return <div key={idx} className="h-1" />;
+                if (line === '---' || line === '***') {
+                    return <hr key={idx} className="border-slate-200 my-3" />;
+                }
                 if (line.startsWith('### ')) {
                     return (
                         <h4 key={idx} className="font-display text-base font-bold text-slate-900 pt-2">
-                            {line.slice(4)}
+                            {renderInlineMarkdown(line.slice(4))}
                         </h4>
                     );
                 }
                 if (line.startsWith('## ')) {
                     return (
                         <h3 key={idx} className="font-display text-lg font-bold text-slate-900 pt-3">
-                            {line.slice(3)}
+                            {renderInlineMarkdown(line.slice(3))}
                         </h3>
                     );
                 }
                 if (line.startsWith('# ')) {
                     return (
                         <h2 key={idx} className="font-display text-xl font-extrabold text-slate-900 pt-3">
-                            {line.slice(2)}
+                            {renderInlineMarkdown(line.slice(2))}
                         </h2>
                     );
                 }
@@ -38,11 +83,20 @@ const MarkdownViewer = ({ content }) => {
                     return (
                         <div key={idx} className="flex items-start gap-2 pl-2">
                             <span className="text-indigo-500 font-bold mt-0.5">&bull;</span>
-                            <span>{line.slice(2)}</span>
+                            <span>{renderInlineMarkdown(line.slice(2))}</span>
                         </div>
                     );
                 }
-                return <p key={idx}>{line}</p>;
+                const numberedMatch = line.match(/^(\d+\.)\s+(.*)$/);
+                if (numberedMatch) {
+                    return (
+                        <div key={idx} className="flex items-start gap-2 pl-2">
+                            <span className="text-indigo-600 font-semibold shrink-0">{numberedMatch[1]}</span>
+                            <span>{renderInlineMarkdown(numberedMatch[2])}</span>
+                        </div>
+                    );
+                }
+                return <p key={idx}>{renderInlineMarkdown(line)}</p>;
             })}
         </div>
     );
@@ -107,7 +161,8 @@ const BlogReview = () => {
             } else {
                 setBlog(response.data);
                 setFeedback('');
-                showToast('New draft revision generated!', 'info');
+                showToast(`Draft updated to Revision ${response.data.revisionCount || ''}!`, 'info');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
             }
         } catch (err) {
             console.error('Error submitting decision:', err);

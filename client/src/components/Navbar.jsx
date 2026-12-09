@@ -80,14 +80,14 @@ const Navbar = () => {
                     {/* Desktop AI Search Bar */}
                     <form
                         onSubmit={handleSearch}
-                        className="hidden md:flex flex-1 max-w-lg relative items-center"
+                        className="hidden md:flex flex-1 max-w-md relative items-center"
                     >
                         <Search className="absolute left-3.5 h-4 w-4 text-slate-400 pointer-events-none" />
                         <input
                             type="text"
-                            placeholder="Try AI search: e.g. 'quiet headphones for travel'..."
+                            placeholder="AI search (e.g. 'quiet headphones')..."
                             aria-label="Search products with AI"
-                            className="w-full pl-10 pr-24 py-2 text-sm border border-slate-200 rounded-full bg-slate-50/80 text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                            className="w-full pl-10 pr-28 py-2 text-sm border border-slate-200 rounded-full bg-slate-50/80 text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
@@ -96,7 +96,7 @@ const Navbar = () => {
                                 type="button"
                                 onClick={() => setSearchTerm('')}
                                 aria-label="Clear search"
-                                className="absolute right-20 text-slate-400 hover:text-slate-600 p-1"
+                                className="absolute right-24 text-slate-400 hover:text-slate-600 p-1"
                             >
                                 <X className="h-3.5 w-3.5" />
                             </button>
